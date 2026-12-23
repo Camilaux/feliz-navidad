@@ -38,6 +38,10 @@
   .figura { transform-origin: 50% 85%; transition: transform .18s ease-out; }
   .oreja { transform-origin: 70px 126px; }
   .rubor { transform-box: fill-box; transform-origin: center; transition: transform .3s; }
+  /* Mientras lo acarician no saluda: esconde el brazo tras el sobre y lo sostiene con las dos patas */
+  .saludo { transition: translate .3s ease-in-out, visibility 0s; }
+  .mimos .saludo { translate: 0 57%; visibility: hidden; transition: translate .3s ease-in-out, visibility 0s .28s; }
+  .mimos .pata.der { opacity: 1 !important; }
   .mimos .sonrisa { opacity: 1; }
   .mimos .parpado { opacity: 0; }
   .mimos .rubor { transform: scale(1.55); }
