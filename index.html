@@ -334,6 +334,24 @@
   const pendientes = [...new Set([...melodia.map(n => n[0]), ...Object.values(arpegio).flat(), 72])];
   (function preparar() { if (pendientes.length) { cuerda(pendientes.pop()); setTimeout(preparar, 60); } })();
 
+  // iPhone: con el modo silencio puesto, Safari calla la música web salvo que la página
+  // se declare como reproductor. En versiones antiguas se logra con un audio mudo en bucle.
+  const esIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+  let mudo = null;
+  function activarSonidoIOS() {
+    if (!esIOS) return;
+    if (!mudo) {
+      const n = 4000, b = new Uint8Array(44 + n).fill(128), v = new DataView(b.buffer);   // WAV de 8 bits en silencio
+      const texto = (i, t) => { for (let k = 0; k < t.length; k++) b[i + k] = t.charCodeAt(k); };
+      texto(0, 'RIFF'); v.setUint32(4, 36 + n, true); texto(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); texto(36, 'data'); v.setUint32(40, n, true);
+      mudo = new Audio('data:audio/wav;base64,' + btoa(String.fromCharCode(...b)));
+      mudo.loop = true; mudo.setAttribute('playsinline', '');
+    }
+    if (mudo.paused) mudo.play().catch(() => {});
+  }
+
   // Guitarra, sala y colchón, compartidos por las dos piezas
   function instrumentos(ac, volumen) {
     const salida = ac.createDynamicsCompressor(), general = ac.createGain();
@@ -436,17 +454,22 @@
       let sigue = vuelta(ac.currentTime + .1);
       yo.reloj = setInterval(() => { if (sigue - ac.currentTime < 3) sigue = vuelta(sigue); }, 1000);
     }
-    ac.onstatechange = empezar;
+    ac.onstatechange = yo.empezar = empezar;
     if (ac.state === 'suspended') ac.resume().catch(() => {});
     empezar();
   }
   function primerToque(e) {
+    activarSonidoIOS();
+    // iOS puede dejar el sonido interrumpido (llamada, bloqueo): cualquier toque lo retoma
+    if (audio && audio.state !== 'running' && audio.state !== 'closed') audio.resume().catch(() => {});
     if (!intro || intro.mezcla || (e.target.closest && e.target.closest('#abrir, .pista'))) return;   // el sobre pasa directo al villancico
-    intro.ac.resume().catch(() => {});
+    const { ac, empezar } = intro;
+    ac.resume().then(empezar).catch(() => {});
   }
   for (const ev of ['touchend', 'click', 'keydown']) document.addEventListener(ev, primerToque, true);
   // Silencio al cambiar de aplicación o bloquear el celular
   document.addEventListener('visibilitychange', () => {
+    if (mudo) document.hidden ? mudo.pause() : mudo.play().catch(() => {});
     for (const ac of [audio, intro && intro.mezcla && intro.ac]) if (ac && ac.state !== 'closed') document.hidden ? ac.suspend() : ac.resume().catch(() => {});
   });
 
